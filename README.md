@@ -4,7 +4,7 @@ Deployment proyek UAS Lab Administrasi Sistem dan Jaringan Terapan.
 
 | Bagian | Layanan | URL |
 |---|---|---|
-| Frontend (React + Vite, hasil build) | Cloudflare Workers Static Assets | https://flowery.my.id |
+| Frontend (React + Vite, hasil build) | Cloudflare Workers Static Assets | https://gudang.flowery.my.id |
 | Backend (Node.js, Express 5, Apollo GraphQL, Sequelize) | Vercel (serverless) | https://api.flowery.my.id/graphql |
 | Database | Aiven for MySQL (Free) | – |
 | DNS | Cloudflare DNS (domain dari IDwebhost) | – |
