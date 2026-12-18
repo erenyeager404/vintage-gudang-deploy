@@ -9,9 +9,16 @@ const extractToken = (req) => {
 };
 
 // Verifikasi token lalu muat data user aktif (role & permissions terbaru) dari DB.
+// IP klien (Vercel/Cloudflare mengisi x-forwarded-for)
+const clientIp = (req) =>
+  String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() ||
+  (req.socket && req.socket.remoteAddress) ||
+  null;
+
 const buildContext = async ({ req }) => {
+  const ip = clientIp(req);
   const token = extractToken(req);
-  if (!token) return { user: null, authError: null };
+  if (!token) return { user: null, authError: null, ip };
 
   try {
     const { id } = verifyToken(token);
@@ -19,7 +26,7 @@ const buildContext = async ({ req }) => {
       attributes: ["id", "username", "role", "permissions"],
     });
     if (!dbUser) {
-      return { user: null, authError: "Akun tidak ditemukan atau sudah dinonaktifkan" };
+      return { user: null, authError: "Akun tidak ditemukan atau sudah dinonaktifkan", ip };
     }
     return {
       user: {
@@ -29,13 +36,14 @@ const buildContext = async ({ req }) => {
         permissions: Array.isArray(dbUser.permissions) ? dbUser.permissions : [],
       },
       authError: null,
+      ip,
     };
   } catch (err) {
     const authError =
       err.name === "TokenExpiredError"
         ? "Token sudah kedaluwarsa, silakan login kembali"
         : "Token tidak valid";
-    return { user: null, authError };
+    return { user: null, authError, ip };
   }
 };
 

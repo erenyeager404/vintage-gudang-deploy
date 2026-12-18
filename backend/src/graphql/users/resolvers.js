@@ -7,6 +7,7 @@ const { generateToken } = require("../../auth/jwt");
 const { requireAuth, requireModuleAccess } = require("../../auth/guards");
 const { logActivity } = require("../../utils/activityLog");
 const { sendOtpEmail } = require("../../utils/email");
+const { assertNotLocked, recordFailure, clearFailures } = require("../../auth/loginLimiter");
 
 const resolvers = {
   Query: {
@@ -65,8 +66,10 @@ const resolvers = {
 
   Mutation: {
     // ===== LOGIN (username atau email) =====
-    login: async (_, { username, password }) => {
+    login: async (_, { username, password }, ctx) => {
       const identifier = String(username || "").trim();
+      const ip = ctx && ctx.ip;
+      assertNotLocked(identifier, ip);
       const user = await User.findOne({
         where: {
           [Op.or]: [{ username: identifier }, { email: identifier.toLowerCase() }],
@@ -76,11 +79,13 @@ const resolvers = {
       // Pesan error sengaja sama agar tidak membocorkan apakah username/email terdaftar
       const isValid = user ? await bcrypt.compare(password, user.password) : false;
       if (!isValid) {
+        recordFailure(identifier, ip);
         throw new GraphQLError("Username/email atau password salah", {
           extensions: { code: "UNAUTHENTICATED", http: { status: 401 } },
         });
       }
 
+      clearFailures(identifier, ip);
       const token = generateToken(user);
       await logActivity({
         user,
