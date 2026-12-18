@@ -9,13 +9,16 @@ const { logActivity } = require("../../utils/activityLog");
 const { sendOtpEmail } = require("../../utils/email");
 const { assertNotLocked, recordFailure, clearFailures } = require("../../auth/loginLimiter");
 
+// Kolom rahasia yang tidak boleh ikut terkirim ke klien
+const HIDDEN_FIELDS = ["password", "otp_code", "otp_expires_at"];
+
 const resolvers = {
   Query: {
     getUsers: async (_, __, ctx) => {
-      requireAuth(ctx);
+      requireModuleAccess(ctx, ["/users"]);
       try {
         return await User.findAll({
-          attributes: { exclude: ["password"] },
+          attributes: { exclude: HIDDEN_FIELDS },
         });
       } catch (error) {
         throw new Error("Gagal mengambil data user: " + error.message);
@@ -23,10 +26,11 @@ const resolvers = {
     },
 
     getUserById: async (_, { id }, ctx) => {
-      requireAuth(ctx);
+      const actor = requireAuth(ctx);
+      if (String(actor.id) !== String(id)) requireModuleAccess(ctx, ["/users"]);
       try {
         const item = await User.findByPk(id, {
-          attributes: { exclude: ["password"] },
+          attributes: { exclude: HIDDEN_FIELDS },
         });
         if (!item) throw new Error("Data user tidak ditemukan");
         return item;
@@ -36,11 +40,12 @@ const resolvers = {
     },
 
     getUserByUsername: async (_, { username }, ctx) => {
-      requireAuth(ctx);
+      const actor = requireAuth(ctx);
+      if (actor.username !== username) requireModuleAccess(ctx, ["/users"]);
       try {
         const item = await User.findOne({
           where: { username },
-          attributes: { exclude: ["password"] },
+          attributes: { exclude: HIDDEN_FIELDS },
         });
         if (!item) throw new Error("User dengan username tersebut tidak ditemukan");
         return item;
@@ -53,7 +58,7 @@ const resolvers = {
     me: async (_, __, ctx) => {
       const { id } = requireAuth(ctx);
       const user = await User.findByPk(id, {
-        attributes: { exclude: ["password"] },
+        attributes: { exclude: HIDDEN_FIELDS },
       });
       if (!user) {
         throw new GraphQLError("User tidak ditemukan", {
