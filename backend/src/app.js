@@ -20,7 +20,27 @@ const server = new ApolloServer({
   resolvers,
   introspection: !isProduction, // skema API tidak dibuka di produksi
   includeStacktraceInErrorResponses: !isProduction, // debug nonaktif di produksi
+  // Di produksi, error internal (mis. pesan dari database) tidak dikirim ke klien.
+  formatError: (formatted, error) => {
+    if (!isProduction) return formatted;
+    const code = formatted.extensions && formatted.extensions.code;
+    if (code === "INTERNAL_SERVER_ERROR" && !isUserFacing(error)) {
+      console.error(error);
+      return { message: "Terjadi kesalahan pada server.", extensions: { code } };
+    }
+    return formatted;
+  },
 });
+
+// Error dari database/Sequelize atau error sistem dianggap internal.
+function isUserFacing(error) {
+  const original = (error && error.originalError) || error;
+  if (!original) return false;
+  const name = original.name || "";
+  if (/^Sequelize|Error$/.test(name) && name !== "Error") return false;
+  if (original.code && /^(E[A-Z]+|ER_)/.test(String(original.code))) return false;
+  return true;
+}
 const serverReady = server.start();
 
 const app = express();
